@@ -9,5 +9,6 @@ k2App(
   versionFile: 'VERSION',
   semgrep: 'p/default p/secrets p/dockerfile p/golang',
   semgrepBlock: false,
+  rollout: [],   // друга репліка — резерв сесії WhatsApp (readiness 503 за задумом), rollout status не завершиться
   deployVars: [HOST: 'whatsapp.kub.k2.lan', BASE_PATH: '/whatsapp'],
 )
