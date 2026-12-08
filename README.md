@@ -60,9 +60,10 @@ Filebeat → `sec-k2audit-*` → Варта: хто, коли, що, стату�
   (`failReason`), `ownerOr503`, валідації, 409 «в дорозі».
 - **Не пишуться:** `/health`, `/health/*`, `/ready`, `/docs…`, `/openapi.json`, `OPTIONS`, `HEAD`.
 - `POST /k2-security/audit` — дії сторінки (лише з `X-K2-Caller`, інакше 401).
-- Модуль приватний: локально `GOPRIVATE=github.com/TacticalDevsBattalion/*`; образ — з BuildKit SSH
-  `--ssh github=<файл ключа>` (Jenkins — ключ `github-ssh`, див. нижче); CI — deploy key лише на читання
-  `kk-security-lib`, секрет `K2_GO_MODULES_SSH_KEY`.
+- Модуль приватний. Образ і локально в LAN — з Nexus, без GitHub: `GOPROXY=https://k2:8081/repository/go-k2,https://k2:8081/repository/go-proxy`
+  і `GONOSUMDB=github.com/TacticalDevsBattalion/*` (go-k2 — приватні модулі організації, їх публікує
+  k2-jenkins-lib `deploy/go-modules.sh`; go-proxy — проксі proxy.golang.org). Поза LAN — `GOPRIVATE=github.com/TacticalDevsBattalion/*`
+  і доступ до репо. GitHub Actions — deploy key лише на читання `kk-security-lib`, секрет `K2_GO_MODULES_SSH_KEY`.
 
 ## RabbitMQ events (unchanged from 1.x)
 
@@ -129,8 +130,7 @@ WA_TEST_DATABASE_URL=postgres://wa_reader:…@localhost:5432/whatsapp \
 WA_TEST_RABBITMQ_URL=amqp://guest:guest@localhost:5672/ \
   go test -race -tags integration ./...         # + outbox, owner lock, idempotency against real services
 DATABASE_URL=postgres://… go run ./cmd/wa-reader  # then open /qr and scan it
-docker build --ssh github=$HOME/.ssh/id_ed25519 \
-  --add-host k2:10.20.50.25 --pull -t wa-reader .   # SSH key with read access to kk-security-lib
+docker build --add-host k2:10.20.50.25 --pull -t wa-reader .   # Go modules from Nexus (go-k2 + go-proxy)
 ```
 
 Layout: `cmd/wa-reader` (start order, shutdown), `internal/api` (REST, OpenAPI, Swagger UI embedded),
