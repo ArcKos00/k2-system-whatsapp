@@ -9,6 +9,5 @@ k2App(
   versionFile: 'VERSION',
   semgrep: 'p/default p/secrets p/dockerfile p/golang',
   semgrepBlock: false,
-  ssh: true,   // go-модулі з приватних репо GitHub (RUN --mount=type=ssh,id=github)
   deployVars: [HOST: 'whatsapp.kub.k2.lan', BASE_PATH: '/whatsapp'],
 )

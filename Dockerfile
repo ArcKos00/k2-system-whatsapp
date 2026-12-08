@@ -9,21 +9,15 @@ FROM ${REGISTRY}/node:26 AS k2ca
 
 FROM ${REGISTRY}/golang:${GO_VERSION}-alpine AS build
 WORKDIR /src
-ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly GOPRIVATE=github.com/TacticalDevsBattalion/*
+# Модулі — лише з Nexus (анонімне читання): go-k2 — приватні модулі організації (kk-security-lib/go, публікує
+# k2-jenkins-lib deploy/go-modules.sh), go-proxy — проксі proxy.golang.org. GitHub і SSH-ключ збірці не потрібні.
+# Без GOPRIVATE (інакше go йде повз проксі); go.sum лишається перевіркою вмісту, GONOSUMDB — бо sum.golang.org
+# приватних модулів не знає.
+ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly \
+    GOPROXY=https://k2:8081/repository/go-k2,https://k2:8081/repository/go-proxy \
+    GONOSUMDB=github.com/TacticalDevsBattalion/*
 COPY go.mod go.sum ./
-# kk-security-lib/go (k2security, журнал дій) — приватний репо, Go-проксі в Nexus немає: go бере його з GitHub
-# git-ом по SSH через BuildKit (`docker build --ssh github=<файл ключа> …`): Jenkins — наявний ключ `github-ssh`,
-# CI — deploy key лише на читання kk-security-lib. Ключ — лише сокетом на час цього RUN: ні в шарі, ні в образі.
-# Ключ хоста GitHub закріплено (https://api.github.com/meta → ssh_keys), не довіряємо першому з'єднанню.
-RUN apk add --no-cache git openssh-client \
-    && mkdir -p /etc/ssh \
-    && echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > /etc/ssh/ssh_known_hosts
-RUN --mount=type=cache,target=/go/pkg/mod,sharing=locked --mount=type=ssh,id=github,required=true \
-    GIT_CONFIG_COUNT=1 \
-    GIT_CONFIG_KEY_0="url.ssh://git@github.com/TacticalDevsBattalion/.insteadOf" \
-    GIT_CONFIG_VALUE_0=https://github.com/TacticalDevsBattalion/ \
-    GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/ssh/ssh_known_hosts" \
-    go mod download
+RUN --mount=type=cache,target=/go/pkg/mod,sharing=locked go mod download
 COPY VERSION ./
 COPY cmd ./cmd
 COPY internal ./internal
